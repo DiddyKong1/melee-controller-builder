@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Controller Forge: custom Melee controller builder</title>
+  <meta name="description" content="Design a custom GameCube controller for Melee in 3D: shell and button colors, mods and cables, with every part priced in one cart.">
+  <link rel="stylesheet" href="css/styles.css">
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div><strong>Controller Forge</strong><small>Custom controller builder for Melee</small></div>
+    </div>
+    <input id="buildName" class="build-name" placeholder="Name your build" maxlength="40" aria-label="Build name">
+    <div class="top-actions">
+      <select id="presetSelect" aria-label="Load a preset"></select>
+      <button id="shareBtn" class="btn">Share</button>
+      <button id="resetBtn" class="btn ghost">Reset</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage" aria-label="3D preview">
+      <div id="viewport"></div>
+      <div class="loading">Sculpting your controller…</div>
+      <div class="fallback">The 3D preview needs WebGL. You can still build and price everything with the panels.</div>
+      <div class="view-controls">
+        <button data-view="front">Front</button>
+        <button data-view="angle">Angle</button>
+        <button data-view="top">Top</button>
+        <button data-view="back">Back</button>
+        <label class="spin"><input type="checkbox" id="spinToggle"> Spin</label>
+      </div>
+      <p class="hint">Drag to rotate · scroll to zoom · click a part to change it</p>
+      <div class="tooltip" id="tip"></div>
+    </section>
+
+    <section class="config" aria-label="Customize">
+      <nav class="tabs" id="tabs" role="tablist"></nav>
+      <div class="panel" id="panel"></div>
+    </section>
+
+    <aside class="cart" id="cart" aria-label="Your build">
+      <div class="cart-head">
+        <h2>Your build</h2>
+        <span id="cartCount" class="muted"></span>
+      </div>
+      <ul id="cartList" class="cart-list"></ul>
+      <div class="cart-foot">
+        <div class="total"><span>Total</span><strong id="cartTotal">$0</strong></div>
+        <button id="copyList" class="btn wide">Copy parts list</button>
+        <p class="fine">Prices are estimates for planning a build. Parts and labor vary by modder.</p>
+      </div>
+    </aside>
+  </main>
+
+  <button class="mobile-total" id="mobileTotal"><span id="mobileCount"></span><strong id="mobileTotalValue">$0</strong><span>View cart ↓</span></button>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
