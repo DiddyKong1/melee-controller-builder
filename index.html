@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Controller Forge: custom Melee controller builder</title>
-  <meta name="description" content="Design a custom GameCube controller for Melee in 3D: shell and button colors, mods and cables, with every part priced in one cart.">
+  <meta name="description" content="Plan a custom GameCube controller for Melee from real parts at Hand Held Legend, eXtremeRate and Battle Beaver Customs, with a live 3D preview and one total.">
   <link rel="stylesheet" href="css/styles.css">
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 </head>
@@ -12,7 +12,7 @@
   <header class="topbar">
     <div class="brand">
       <span class="logo" aria-hidden="true"></span>
-      <div><strong>Controller Forge</strong><small>Custom controller builder for Melee</small></div>
+      <div><strong>Controller Forge</strong><small>Plan a custom Melee controller from real parts</small></div>
     </div>
     <input id="buildName" class="build-name" placeholder="Name your build" maxlength="40" aria-label="Build name">
     <div class="top-actions">
@@ -52,7 +52,7 @@
       <div class="cart-foot">
         <div class="total"><span>Total</span><strong id="cartTotal">$0</strong></div>
         <button id="copyList" class="btn wide">Copy parts list</button>
-        <p class="fine">Prices are estimates for planning a build. Parts and labor vary by modder.</p>
+        <p class="fine" id="cartNote"></p>
       </div>
     </aside>
   </main>

@@ -1,10 +1,16 @@
 // A procedural 3D GameCube-style controller. Every colorable part is its own mesh,
-// tagged with userData.part so clicks in the viewport map back to catalog slots.
+// tagged with userData.part so clicks in the viewport map back to the builder's parts.
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { RoundedBoxGeometry } from '../vendor/RoundedBoxGeometry.js';
 import { MarchingCubes } from '../vendor/MarchingCubes.js';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
+
+// Layout of the face, in model units (about 1 unit = 1 cm). x right, y up, z toward the viewer.
+const POD = { x: 3.9, y: 0.95 };          // centers of the two big lobes (stick / A cluster)
+const MOUND = { x: 1.95, y: -1.35 };      // lower lobes that hold the D-pad and C-stick
+const A = { x: 3.95, y: 0.95 };
+const STICK = { x: -3.9, y: 1.0 };
 
 // ---------- signed distance helpers (used once to sculpt the body) ----------
 const smin = (a, b, k) => {
@@ -29,17 +35,20 @@ const sdCapsule = (x, y, z, ax, ay, az, bx, by, bz, ra, rb) => {
 
 function bodySDF(x, y, z) {
   const ax = Math.abs(x); // the body is mirror-symmetric
-  let d = sdRoundBox(x, y - 0.95, z + 0.05, 3.1, 2.15, 1.2, 0.95);
-  d = smin(d, sdEllipsoid(ax - 3.75, y - 0.8, z, 2.6, 2.5, 1.65), 1.1);
-  d = smin(d, sdCapsule(ax, y, z, 4.2, 0.1, -0.15, 5.25, -3.35, -0.6, 1.6, 1.3), 1.3);
-  // slim the middle a little so the start button sits in a valley
-  d += 0.12 * Math.exp(-(x * x) / 1.5) * Math.max(0, 1 - Math.abs(y - 0.6) / 3);
+  // center bridge, a little thinner than the pods
+  let d = sdRoundBox(x, y - 1.15, z + 0.15, 2.7, 1.45, 1.15, 1.0);
+  // big lobes around the main stick and the A cluster
+  d = smin(d, sdEllipsoid(ax - POD.x, y - POD.y, z, 2.7, 2.6, 1.72), 0.9);
+  // lower lobes for D-pad and C-stick
+  d = smin(d, sdEllipsoid(ax - MOUND.x, y - MOUND.y, z + 0.05, 1.5, 1.4, 1.3), 0.9);
+  // handles: fat, angled down, out and back toward the palms
+  d = smin(d, sdCapsule(ax, y, z, POD.x + 0.55, POD.y - 1.2, -0.25, POD.x + 1.55, -3.75, -1.45, 1.7, 1.42), 1.1);
   return d;
 }
 
 function buildBodyGeometry() {
-  const N = 110, HALF = 8; // grid resolution and world half-extent of the grid
-  const mc = new MarchingCubes(N, new THREE.MeshBasicMaterial(), false, false, 250000);
+  const N = 112, HALF = 8; // grid resolution and world half-extent of the grid
+  const mc = new MarchingCubes(N, new THREE.MeshBasicMaterial(), false, false, 260000);
   mc.isolation = 0;
   const f = mc.field, hs = N / 2;
   for (let k = 0; k < N; k++) {
@@ -79,19 +88,19 @@ function domedButton(r, h, dome = 0.25, seg = 48) {
 
 function stickCap(r, h, ridged) {
   // concave top with a raised rim
-  const pts = [new THREE.Vector2(0, h - 0.08)];
+  const pts = [new THREE.Vector2(0, h - 0.1)];
   for (let i = 1; i <= 8; i++) {
     const t = i / 8;
-    pts.push(new THREE.Vector2(r * 0.82 * t, h - 0.08 + 0.08 * t * t));
+    pts.push(new THREE.Vector2(r * 0.82 * t, h - 0.1 + 0.1 * t * t));
   }
   pts.push(new THREE.Vector2(r * 0.95, h + 0.02), new THREE.Vector2(r, h - 0.06), new THREE.Vector2(r, 0.05), new THREE.Vector2(r * 0.4, 0), new THREE.Vector2(0, 0));
-  const g = new THREE.LatheGeometry(pts.reverse(), ridged ? 40 : 48);
+  const g = new THREE.LatheGeometry(pts.reverse(), 64);
   if (ridged) {
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i), rad = Math.hypot(x, z);
       if (rad > r * 0.97 && p.getY(i) < h - 0.07 && p.getY(i) > 0.06) {
-        const a = Math.atan2(z, x), bump = 1 + 0.035 * Math.cos(a * 20);
+        const a = Math.atan2(z, x), bump = 1 + 0.03 * Math.cos(a * 24);
         p.setX(i, x * bump); p.setZ(i, z * bump);
       }
     }
@@ -101,17 +110,59 @@ function stickCap(r, h, ridged) {
   return g;
 }
 
+// C-stick: a small cap with a rounded nub, like the OEM part
+function cStickCap(r, h) {
+  const pts = [new THREE.Vector2(0, h + 0.12)];
+  for (let i = 1; i <= 10; i++) {
+    const t = i / 10;
+    pts.push(new THREE.Vector2(r * 0.55 * Math.sin((t * Math.PI) / 2), h + 0.12 - 0.14 * (1 - Math.cos((t * Math.PI) / 2))));
+  }
+  pts.push(new THREE.Vector2(r * 0.9, h), new THREE.Vector2(r, h - 0.08), new THREE.Vector2(r, 0.05), new THREE.Vector2(0, 0));
+  const g = new THREE.LatheGeometry(pts.reverse(), 48);
+  g.rotateX(Math.PI / 2);
+  return g;
+}
+
+// Octagon ring: the gate around a stick
+function octagonRing(outer, inner, depth) {
+  const oct = (r, rot) => {
+    const pts = [];
+    for (let i = 0; i < 8; i++) {
+      const a = rot + (i * Math.PI) / 4;
+      pts.push(new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r));
+    }
+    return pts;
+  };
+  const shape = new THREE.Shape(oct(outer, Math.PI / 8));
+  shape.holes.push(new THREE.Path(oct(inner, Math.PI / 8)));
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 3 });
+  g.translate(0, 0, -depth);
+  return g;
+}
+
+// Curved band (annular sector) extruded along z: the shape of the shoulder triggers and Z
+function arcBand(cx, cy, r0, r1, a0, a1, depth, bevel = 0.22) {
+  const s = new THREE.Shape();
+  const A0 = THREE.MathUtils.degToRad(a0), A1 = THREE.MathUtils.degToRad(a1);
+  s.absarc(cx, cy, r1, A0, A1, false);
+  s.absarc(cx, cy, r0, A1, A0, true);
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 5, curveSegments: 40 });
+  g.translate(0, 0, -depth / 2);
+  g.computeVertexNormals();
+  return g;
+}
+
 function kidney(radius, tube, startDeg, arcDeg) {
-  const g = new THREE.TorusGeometry(radius, tube, 20, 40, THREE.MathUtils.degToRad(arcDeg));
-  // round the ends with spheres so the button looks molded
-  const capA = new THREE.SphereGeometry(tube, 20, 14);
+  const g = new THREE.TorusGeometry(radius, tube, 24, 48, THREE.MathUtils.degToRad(arcDeg));
+  const capA = new THREE.SphereGeometry(tube, 24, 16);
   const capB = capA.clone();
   const a1 = THREE.MathUtils.degToRad(arcDeg);
   capA.translate(radius, 0, 0);
   capB.translate(radius * Math.cos(a1), radius * Math.sin(a1), 0);
   const merged = mergeSimple([g, capA, capB]);
   merged.rotateZ(THREE.MathUtils.degToRad(startDeg));
-  merged.scale(1, 1, 0.75);
+  merged.scale(1, 1, 0.62);
   return merged;
 }
 
@@ -163,18 +214,17 @@ function shadowTexture() {
 
 // ---------- materials ----------
 export function makeMaterial(look, extra = {}) {
-  // look: { hex, finish }
   const color = new THREE.Color(look.hex);
   const base = { color, ...extra };
   switch (look.finish) {
     case 'clear':
-      return new THREE.MeshPhysicalMaterial({ ...base, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.42, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide, depthWrite: false });
+      return new THREE.MeshPhysicalMaterial({ ...base, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.45, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide, depthWrite: false });
     case 'metal':
-      return new THREE.MeshPhysicalMaterial({ ...base, roughness: 0.22, metalness: 1, clearcoat: 0.6 });
+      return new THREE.MeshPhysicalMaterial({ ...base, roughness: 0.22, metalness: 0.9, clearcoat: 0.6, iridescence: 0.3 });
     case 'glow':
       return new THREE.MeshPhysicalMaterial({ ...base, roughness: 0.4, emissive: color, emissiveIntensity: 0.45 });
     default:
-      return new THREE.MeshPhysicalMaterial({ ...base, roughness: 0.42, metalness: 0, clearcoat: 0.25, clearcoatRoughness: 0.4 });
+      return new THREE.MeshPhysicalMaterial({ ...base, roughness: 0.5, metalness: 0, clearcoat: 0.15, clearcoatRoughness: 0.5 });
   }
 }
 
@@ -184,7 +234,7 @@ export class ControllerViewer {
     this.container = container;
     this.onPick = onPick;
     this.onHover = onHover;
-    this.parts = {}; // slotId -> [meshes]
+    this.parts = {}; // part id -> [meshes]
     this.looks = {};
 
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }));
@@ -205,24 +255,25 @@ export class ControllerViewer {
     this.scene.add(key, rim, new THREE.AmbientLight(0xffffff, 0.15));
 
     this.camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200);
-    this.camera.position.set(0, 2.5, 27);
+    this.camera.position.set(0, 4.5, 27);
     const c = (this.controls = new OrbitControls(this.camera, r.domElement));
-    c.target.set(0, 0.6, 0);
+    c.target.set(0, -0.2, 0);
     c.enableDamping = true;
     c.minDistance = 10;
-    c.maxDistance = 38;
+    c.maxDistance = 40;
     c.enablePan = false;
     c.autoRotateSpeed = 1.4;
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
     this.model = new THREE.Group();
+    this.model.rotation.x = 0.12; // tilt the face slightly up, as a controller rests in the hands
     this.scene.add(this.model);
     this.build();
 
-    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(16, 9), new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false }));
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(17, 10), new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false }));
     shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = -5.2;
+    shadow.position.y = -6.2;
     this.scene.add(shadow);
 
     this.hovered = null;
@@ -240,38 +291,36 @@ export class ControllerViewer {
     r.setAnimationLoop(() => this.tick());
   }
 
+  addPart(part, mesh) {
+    mesh.userData.part = part;
+    this.model.add(mesh);
+    (this.parts[part] ||= []).push(mesh);
+    return mesh;
+  }
+
   // -- scene construction --
   build() {
     const m = this.model;
     const body = buildBodyGeometry();
-    this.bodyGeom = body;
 
-    // Same sculpted body drawn twice, clipped at z=0: the front half and the back half.
-    this.clipFront = [new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)];
-    this.clipBack = [new THREE.Plane(new THREE.Vector3(0, 0, -1), 0)];
+    // The sculpted body is drawn twice, clipped at z=0: the front half and the back half.
+    // Clip planes are in world space, so they are rebuilt from the model's tilt each frame.
+    this.clipFront = [new THREE.Plane()];
+    this.clipBack = [new THREE.Plane()];
     const front = new THREE.Mesh(body, new THREE.MeshStandardMaterial());
     const back = new THREE.Mesh(body, new THREE.MeshStandardMaterial());
-    front.userData.part = 'shellFront';
-    back.userData.part = 'shellBack';
     front.renderOrder = back.renderOrder = 2;
-    m.add(front, back);
-    this.parts.shellFront = [front];
-    this.parts.shellBack = [back];
-    this.shellMeshes = [front, back];
+    this.addPart('shellFront', front);
+    this.addPart('shellBack', back);
+    this.bodyMesh = front;
 
-    const surf = (x, y) => this.surfaceZ(front, x, y);
-    const add = (part, geom, x, y, zOff = 0, rot) => {
+    const surf = (x, y) => this.surfaceZ(x, y);
+    const place = (part, geom, x, y, zOff = 0) => {
       const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial());
       mesh.position.set(x, y, surf(x, y) + zOff);
-      if (rot) mesh.rotation.set(rot[0], rot[1], rot[2]);
-      mesh.userData.part = part;
-      m.add(mesh);
-      (this.parts[part] ||= []).push(mesh);
-      return mesh;
+      return this.addPart(part, mesh);
     };
-
-    // dark plastic bits that are not customizable
-    const dark = new THREE.MeshPhysicalMaterial({ color: 0x15151b, roughness: 0.6 });
+    const dark = new THREE.MeshPhysicalMaterial({ color: 0x141419, roughness: 0.7 });
     const darkAt = (geom, x, y, zOff) => {
       const mesh = new THREE.Mesh(geom, dark);
       mesh.position.set(x, y, surf(x, y) + zOff);
@@ -279,109 +328,114 @@ export class ControllerViewer {
       return mesh;
     };
 
-    // Face buttons: right lobe
-    const A = { x: 3.65, y: 0.95 };
-    add('a', domedButton(0.82, 0.42, 0.14), A.x, A.y, -0.12);
-    add('b', domedButton(0.48, 0.38, 0.1), A.x - 1.45, A.y - 0.95, -0.12);
-    add('x', kidney(1.42, 0.33, -62, 92), A.x, A.y, -0.05).position.set(A.x, A.y, surf(A.x + 1.1, A.y) - 0.02);
-    add('y', kidney(1.42, 0.33, 92, 80), A.x, A.y, -0.05).position.set(A.x, A.y, surf(A.x - 0.2, A.y + 1.35) - 0.02);
-    add('start', domedButton(0.32, 0.3, 0.08), 0, 0.95, -0.1);
+    // --- right cluster: A, B, X, Y ---
+    place('a', domedButton(0.88, 0.5, 0.16), A.x, A.y, -0.18);
+    place('b', domedButton(0.5, 0.42, 0.1), A.x - 1.5, A.y - 1.0, -0.16);
+    const xk = place('x', kidney(1.5, 0.36, -52, 88), A.x, A.y, 0);
+    xk.position.z = surf(A.x + 1.4, A.y) - 0.1;
+    const yk = place('y', kidney(1.5, 0.36, 72, 86), A.x, A.y, 0);
+    yk.position.z = surf(A.x - 0.3, A.y + 1.45) - 0.08;
+    place('start', domedButton(0.34, 0.3, 0.08), 0, 1.05, -0.14);
 
-    // Control stick: left lobe
-    const S = { x: -3.7, y: 1.0 };
-    darkAt(new THREE.CylinderGeometry(1.15, 1.15, 0.3, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8), S.x, S.y, -0.12);
-    darkAt(new THREE.CylinderGeometry(0.28, 0.32, 0.9, 20).rotateX(Math.PI / 2), S.x, S.y, 0.3);
-    add('stick', stickCap(0.85, 0.36, true), S.x, S.y, 0.58);
+    // --- main stick: octagonal gate in the shell, dark well, gray cap ---
+    place('gates', octagonRing(1.42, 1.1, 0.3), STICK.x, STICK.y, 0.12);
+    darkAt(new THREE.CylinderGeometry(1.12, 1.12, 0.1, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8), STICK.x, STICK.y, -0.12);
+    darkAt(new THREE.CylinderGeometry(0.3, 0.34, 0.7, 20).rotateX(Math.PI / 2), STICK.x, STICK.y, 0.2);
+    place('stick', stickCap(0.92, 0.38, true), STICK.x, STICK.y, 0.42);
 
-    // C-stick: lower right
-    const C = { x: 1.95, y: -1.75 };
-    darkAt(new THREE.CylinderGeometry(0.85, 0.85, 0.3, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8), C.x, C.y, -0.14);
-    darkAt(new THREE.CylinderGeometry(0.18, 0.22, 0.8, 16).rotateX(Math.PI / 2), C.x, C.y, 0.25);
-    add('cstick', stickCap(0.5, 0.42, false), C.x, C.y, 0.5);
+    // --- C-stick on the right mound ---
+    const C = { x: MOUND.x, y: MOUND.y };
+    place('gates', octagonRing(0.98, 0.74, 0.26), C.x, C.y, 0.1);
+    darkAt(new THREE.CylinderGeometry(0.76, 0.76, 0.1, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8), C.x, C.y, -0.12);
+    darkAt(new THREE.CylinderGeometry(0.2, 0.24, 0.6, 16).rotateX(Math.PI / 2), C.x, C.y, 0.15);
+    place('cstick', cStickCap(0.56, 0.36), C.x, C.y, 0.36);
 
-    // D-pad: lower left
-    const D = { x: -1.95, y: -1.75 };
-    darkAt(new THREE.CylinderGeometry(0.98, 0.98, 0.2, 32).rotateX(Math.PI / 2), D.x, D.y, -0.1);
-    const armH = new RoundedBoxGeometry(1.5, 0.48, 0.32, 3, 0.08);
-    const armV = new RoundedBoxGeometry(0.48, 1.5, 0.32, 3, 0.08);
-    add('dpad', mergeSimple([armH, armV]), D.x, D.y, 0.05);
+    // --- D-pad on the left mound, sitting in a round recess ---
+    const D = { x: -MOUND.x, y: MOUND.y };
+    darkAt(new THREE.CylinderGeometry(0.98, 0.98, 0.16, 40).rotateX(Math.PI / 2), D.x, D.y, -0.06);
+    const armH = new RoundedBoxGeometry(1.55, 0.5, 0.36, 3, 0.1);
+    const armV = new RoundedBoxGeometry(0.5, 1.55, 0.36, 3, 0.1);
+    place('dpad', mergeSimple([armH, armV]), D.x, D.y, 0.06);
 
-    // Shoulder triggers and Z
-    const tilt = 0.2;
-    const L = new THREE.Mesh(new RoundedBoxGeometry(2.5, 0.95, 2.0, 4, 0.4), new THREE.MeshStandardMaterial());
-    L.position.set(-3.8, 3.2, -0.45); L.rotation.z = tilt;
-    L.userData.part = 'l';
-    const R = new THREE.Mesh(L.geometry, new THREE.MeshStandardMaterial());
-    R.position.set(3.8, 3.2, -0.45); R.rotation.z = -tilt;
-    R.userData.part = 'r';
-    const Z = new THREE.Mesh(new RoundedBoxGeometry(2.0, 0.55, 0.85, 4, 0.22), new THREE.MeshStandardMaterial());
-    Z.position.set(3.75, 3.28, 0.95); Z.rotation.z = -tilt;
-    Z.userData.part = 'z';
-    m.add(L, R, Z);
-    this.parts.l = [L]; this.parts.r = [R]; this.parts.z = [Z];
+    // --- shoulders: L and R wrap the top-back edge of each pod, Z sits in front of R ---
+    const L = new THREE.Mesh(arcBand(-POD.x, POD.y, 2.3, 2.85, 54, 150, 0.95, 0.26), new THREE.MeshStandardMaterial());
+    L.position.z = -0.55;
+    this.addPart('l', L);
+    const R = new THREE.Mesh(arcBand(POD.x, POD.y, 2.3, 2.85, 30, 126, 0.95, 0.26), new THREE.MeshStandardMaterial());
+    R.position.z = -0.55;
+    this.addPart('r', R);
+    const Z = new THREE.Mesh(arcBand(POD.x, POD.y, 2.42, 2.78, 52, 98, 0.4, 0.14), new THREE.MeshStandardMaterial());
+    Z.position.z = 0.42;
+    this.addPart('z', Z);
+    // GC Ultimate has a second Z on the left
+    const ZL = new THREE.Mesh(arcBand(-POD.x, POD.y, 2.42, 2.78, 82, 128, 0.4, 0.14), new THREE.MeshStandardMaterial());
+    ZL.position.z = 0.42;
+    ZL.visible = false;
+    this.addPart('zl', ZL);
 
-    // Cable and its strain relief / USB-C port
+    // --- cable, built in setCable ---
     this.cableGroup = new THREE.Group();
     m.add(this.cableGroup);
     this.braid = braidTexture();
 
-    // Internals, only visible through a translucent shell
+    // --- internals, only visible through a translucent shell ---
     this.internals = new THREE.Group();
-    const pcb = new THREE.Mesh(new RoundedBoxGeometry(7.4, 3.6, 0.12, 2, 0.05), new THREE.MeshStandardMaterial({ color: 0x1d6b3a, roughness: 0.5 }));
-    pcb.position.set(0, 1.0, -0.25);
-    this.pcb = pcb;
+    this.pcb = new THREE.Mesh(new RoundedBoxGeometry(8.2, 3.4, 0.12, 2, 0.05), new THREE.MeshStandardMaterial({ color: 0x1d6b3a, roughness: 0.5 }));
+    this.pcb.position.set(0, 0.6, -0.3);
     const chip = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 0.18), new THREE.MeshStandardMaterial({ color: 0x111111 }));
-    chip.position.set(0, 0.4, -0.12);
+    chip.position.set(0, 0.2, -0.16);
     this.rumbleMotor = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.4, 24), new THREE.MeshStandardMaterial({ color: 0xb9bcc4, metalness: 0.8, roughness: 0.3 }));
-    this.rumbleMotor.position.set(4.7, -2.2, -0.3);
+    this.rumbleMotor.position.set(4.9, -2.3, -0.7);
     this.rumbleMotor.rotation.z = -0.3;
     const potMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.5 });
-    const potL = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.0, 0.8), potMat);
-    potL.position.set(-3.7, 1.0, 0.25);
-    const potR = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 0.7), potMat);
-    potR.position.set(1.95, -1.75, 0.15);
-    this.internals.add(pcb, chip, this.rumbleMotor, potL, potR);
+    const potL = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.1, 0.9), potMat);
+    potL.position.set(STICK.x, STICK.y, 0.2);
+    const potR = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 0.8), potMat);
+    potR.position.set(C.x, C.y, 0.1);
+    this.internals.add(this.pcb, chip, this.rumbleMotor, potL, potR);
     this.internals.visible = false;
     m.add(this.internals);
   }
 
-  surfaceZ(mesh, x, y) {
-    this.raycaster.set(new THREE.Vector3(x, y, 20), new THREE.Vector3(0, 0, -1));
-    const hit = this.raycaster.intersectObject(mesh, false)[0];
-    return hit ? hit.point.z : 1.5;
+  surfaceZ(x, y) {
+    this.model.updateMatrixWorld(true);
+    const inv = this.model.matrixWorld.clone().invert();
+    const origin = new THREE.Vector3(x, y, 20).applyMatrix4(this.model.matrixWorld);
+    const dir = new THREE.Vector3(0, 0, -1).transformDirection(this.model.matrixWorld);
+    this.raycaster.set(origin, dir);
+    const hit = this.raycaster.intersectObject(this.bodyMesh, false)[0];
+    return hit ? hit.point.clone().applyMatrix4(inv).z : 1.5;
   }
 
-  buildCable(type, look) {
+  setCable(type, look) {
     const g = this.cableGroup;
     g.children.slice().forEach((ch) => { g.remove(ch); ch.geometry?.dispose(); });
-    const long = type === 'long';
     const pts = [
-      new THREE.Vector3(0, 3.05, -0.75),
-      new THREE.Vector3(0, 3.9, -1.2),
-      new THREE.Vector3(0.4, 4.5, -2.6),
-      new THREE.Vector3(1.6, 4.2, -4.6),
-      new THREE.Vector3(3.8, 2.6, -6.2),
-      new THREE.Vector3(long ? 7.5 : 6.2, 0.4, -7.2),
-      new THREE.Vector3(long ? 11 : 8.5, -1.8, -9),
-      new THREE.Vector3(long ? 13 : 10, -4.6, -10.5),
+      new THREE.Vector3(0, 2.35, -0.55),
+      new THREE.Vector3(0, 3.4, -1.1),
+      new THREE.Vector3(0.3, 4.2, -2.6),
+      new THREE.Vector3(1.4, 4.0, -4.6),
+      new THREE.Vector3(3.6, 2.6, -6.2),
+      new THREE.Vector3(6.2, 0.4, -7.2),
+      new THREE.Vector3(8.5, -1.8, -9),
+      new THREE.Vector3(10, -4.6, -10.5),
     ];
     const curve = new THREE.CatmullRomCurve3(pts);
-    const thick = type === 'braided' || type === 'usbc' ? 0.2 : 0.17;
-    const mat = makeMaterial(look.finish === 'clear' ? { ...look, finish: 'solid' } : look,
-      type === 'braided' || type === 'usbc' ? { map: this.braid } : {});
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 160, thick, 14, false), mat);
-    tube.userData.part = 'cable';
+    const braided = type === 'braided' || type === 'usbc';
+    const mat = makeMaterial(look.finish === 'clear' ? { ...look, finish: 'solid' } : look, braided ? { map: this.braid } : {});
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 160, braided ? 0.2 : 0.17, 14, false), mat);
     g.add(tube);
+    tube.userData.part = 'cable';
     this.parts.cable = [tube];
 
     if (type === 'usbc') {
-      const port = new THREE.Mesh(new RoundedBoxGeometry(0.95, 0.5, 0.4, 3, 0.12), new THREE.MeshStandardMaterial({ color: 0xcfd3da, metalness: 1, roughness: 0.25 }));
-      port.position.set(0, 3.12, -0.75);
+      const port = new THREE.Mesh(new RoundedBoxGeometry(0.95, 0.5, 0.42, 3, 0.12), new THREE.MeshStandardMaterial({ color: 0xcfd3da, metalness: 1, roughness: 0.25 }));
+      port.position.set(0, 2.45, -0.55);
       port.rotation.x = -0.5;
       g.add(port);
     } else {
-      const relief = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.9, 16), makeMaterial({ hex: '#22222a', finish: 'solid' }));
-      relief.position.set(0, 3.3, -0.85);
+      const relief = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 0.9, 16), makeMaterial({ hex: '#222228', finish: 'solid' }));
+      relief.position.set(0, 2.6, -0.7);
       relief.rotation.x = -0.45;
       g.add(relief);
     }
@@ -401,21 +455,22 @@ export class ControllerViewer {
     });
   }
 
-  apply({ looks, cable, cableLook, mods }) {
-    const cableKey = cable + cableLook.hex + cableLook.finish;
+  // looks: part -> {hex, finish}; platform: 'oem' | 'gcu'; cable: 'plain' | 'braided' | 'usbc'; board: 'oem' | 'phob' | 'gcu'
+  apply({ looks, platform = 'oem', cable = 'plain', board = 'oem' }) {
+    const cableKey = cable + looks.cable.hex + looks.cable.finish;
     if (this.cableKey !== cableKey) {
       this.cableKey = cableKey;
-      this.buildCable(cable, cableLook);
+      this.setCable(cable, looks.cable);
       delete this.looks.cable;
     }
     for (const [part, look] of Object.entries(looks)) if (part !== 'cable') this.setLook(part, look);
+    this.parts.zl[0].visible = platform === 'gcu';
     const clear = looks.shellFront.finish === 'clear' || looks.shellBack.finish === 'clear';
     this.internals.visible = clear;
-    this.pcb.material.color.set(mods.has('phob') ? 0x2b1a4a : 0x1d6b3a);
-    this.rumbleMotor.visible = !mods.has('rumble');
+    this.pcb.material.color.set(board === 'phob' ? 0x2b1a4a : board === 'gcu' ? 0x15151a : 0x1d6b3a);
+    this.rumbleMotor.visible = platform === 'oem';
   }
 
-  // -- highlight / pulse a part when chosen from the panel --
   flash(part) {
     this.flashPart = part;
     this.flashT = 0;
@@ -425,10 +480,10 @@ export class ControllerViewer {
   view(name) {
     const d = this.camera.position.distanceTo(this.controls.target);
     const dirs = {
-      front: new THREE.Vector3(0, 0.12, 1),
-      back: new THREE.Vector3(0, 0.15, -1),
-      top: new THREE.Vector3(0, 1, 0.35),
-      angle: new THREE.Vector3(-0.7, 0.45, 0.8),
+      front: new THREE.Vector3(0, 0.15, 1),
+      back: new THREE.Vector3(0, 0.2, -1),
+      top: new THREE.Vector3(0, 1, 0.25),
+      angle: new THREE.Vector3(-0.7, 0.5, 0.8),
     };
     const to = dirs[name].normalize().multiplyScalar(Math.max(d, 22)).add(this.controls.target);
     this.tween = { from: this.camera.position.clone(), to, t: 0 };
@@ -443,10 +498,11 @@ export class ControllerViewer {
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const targets = Object.values(this.parts).flat().filter((o) => o.visible);
     const hits = this.raycaster.intersectObjects(targets, false);
+    const inv = this.model.matrixWorld.clone().invert();
     for (const h of hits) {
       const part = h.object.userData.part;
-      // the two shell halves share one mesh shape, so split by which side of the seam was hit
-      if (part === 'shellFront' || part === 'shellBack') return h.point.z >= 0 ? 'shellFront' : 'shellBack';
+      // the two shell halves share one mesh, so split by which side of the seam was hit
+      if (part === 'shellFront' || part === 'shellBack') return h.point.clone().applyMatrix4(inv).z >= 0 ? 'shellFront' : 'shellBack';
       return part;
     }
     return null;
@@ -476,7 +532,6 @@ export class ControllerViewer {
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    // keep the whole controller in frame on narrow screens
     this.camera.fov = w / h < 1 ? 32 / Math.max(w / h, 0.55) : 32;
     this.camera.updateProjectionMatrix();
   }
@@ -489,28 +544,28 @@ export class ControllerViewer {
       this.camera.position.lerpVectors(this.tween.from, this.tween.to, k);
       if (this.tween.t >= 1) this.tween = null;
     }
-    // hover + flash glow
+    // seam clip planes follow the model's tilt
+    this.model.updateMatrixWorld();
+    const n = new THREE.Vector3(0, 0, 1).transformDirection(this.model.matrixWorld);
+    const p = new THREE.Vector3().setFromMatrixPosition(this.model.matrixWorld);
+    this.clipFront[0].setFromNormalAndCoplanarPoint(n, p);
+    this.clipBack[0].setFromNormalAndCoplanarPoint(n.clone().negate(), p);
+
     if (this.flashPart) {
       this.flashT += dt;
       if (this.flashT > 0.7) this.flashPart = null;
     }
     for (const [part, meshes] of Object.entries(this.parts)) {
       let glow = part === this.hovered ? 0.12 : 0;
-      if (part === this.flashPart) {
-        glow = Math.max(glow, 0.35 * Math.max(0, 1 - this.flashT / 0.7) * (0.5 + 0.5 * Math.cos(this.flashT * 18)));
-      }
+      if (part === this.flashPart) glow = Math.max(glow, 0.35 * Math.max(0, 1 - this.flashT / 0.7) * (0.5 + 0.5 * Math.cos(this.flashT * 18)));
       meshes.forEach((mesh) => {
         const mat = mesh.material;
         if (!mat.emissive) return;
         if (mat.userData.baseEmissive === undefined) mat.userData.baseEmissive = mat.emissiveIntensity;
         if (glow > 0 || mat.userData.glowing) {
-          if (glow > 0) {
-            mat.emissive.set(mat.userData.baseEmissive > 0 ? mat.color : 0xffffff);
-            mat.emissiveIntensity = mat.userData.baseEmissive + glow;
-          } else {
-            mat.emissive.set(mat.userData.baseEmissive > 0 ? mat.color : 0x000000);
-            mat.emissiveIntensity = mat.userData.baseEmissive;
-          }
+          const glowing = mat.userData.baseEmissive > 0;
+          mat.emissive.set(glowing ? mat.color : glow > 0 ? 0xffffff : 0x000000);
+          mat.emissiveIntensity = mat.userData.baseEmissive + glow;
           mat.userData.glowing = glow > 0;
         }
       });

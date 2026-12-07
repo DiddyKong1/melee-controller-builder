@@ -1,13 +1,30 @@
 # Controller Forge
 
-A website for Melee players to design a custom GameCube controller. Your controller is shown in 3D, and each part you pick goes into a cart with a running total, much like PC Part Picker.
+Plan a custom GameCube controller for Melee from real parts, the way PC Part Picker works for PCs. You pick a shell, buttons, sticks, a motherboard, mods, a cable and accessories. The 3D controller updates to match, and the cart adds up one total across every store, with a Buy link for each part.
 
-- **3D preview**: drag to rotate, scroll to zoom, and click any part (shell half, A/B/X/Y, Z, L/R, D-pad, stick caps, cable) to open its options.
-- **Customize**: front and back shell colors, every button and trigger, stick caps, mods (notches, PhOB, Hall-effect sensors, trigger plugs, snapback, tactile Z, rumble removal…), cables, and extras. Colors come in solid, translucent, metallic and glow finishes. A translucent shell shows the board inside.
-- **Cart**: every custom part becomes a priced line item. Remove a line to put that part back to stock. Copy the whole parts list as text.
-- **Presets, saving and sharing**: start from a preset, name your build, and share it as a link. Your build is also saved in your browser.
+Live site: https://diddykong1.github.io/melee-controller-builder/
 
-## Run it
+## Real parts and prices
+
+Every product, color, price, stock status and photo comes from live store listings:
+
+- [Hand Held Legend](https://handheldlegend.com): GC Ultimate parts, Bald ABXY, split D-pad, ergonomic triggers, shells, cables and more
+- [eXtremeRate](https://extremerate.com): faceplate and backplate shells, full button sets
+- [Battle Beaver Customs](https://battlebeavercustoms.com): Phob drop-in board, parts kits, paracord cables, stickbox parts
+
+The builder knows which parts fit an original GameCube controller and which fit the GC Ultimate. It only shows parts that fit the controller you start from.
+
+### Refresh prices
+
+All three stores run Shopify, so prices come straight from their product JSON:
+
+```sh
+python3 tools/build_catalog.py
+```
+
+This rewrites `js/products.js` with today's prices and stock. To add a part, add an entry to `PRODUCTS` in `tools/build_catalog.py` (store, product handle, slot, what it fits, which 3D parts its color applies to), then run the script again.
+
+## Run it locally
 
 It's a static site with no build step. Three.js is included in `vendor/`.
 
@@ -16,15 +33,14 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Any static host works, GitHub Pages included.
-
-## Change parts and prices
-
-Everything for sale is defined in `js/catalog.js`: swatches, price tiers per finish, mods (with `requires` / `conflicts`), cables, extras and presets. The prices there are placeholders.
-
 ## Files
 
 - `index.html`, `css/styles.css`: page and layout
-- `js/app.js`: state, panels, cart, share links
+- `js/app.js`: picks, compatibility, cart, presets, share links
+- `js/catalog.js`: slots, tabs, stock colors, presets
+- `js/products.js`: generated product data (do not edit by hand)
 - `js/controller3d.js`: the procedural 3D controller (body sculpted from signed distance fields with marching cubes)
+- `tools/build_catalog.py`: fetches the store data
 - `vendor/`: three.js r170 (MIT, see `vendor/three-LICENSE`)
+
+Controller Forge is a fan project. It isn't affiliated with Nintendo or with any of the stores.

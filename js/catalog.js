@@ -1,149 +1,131 @@
-// Everything the builder can sell lives in this file.
-// Prices are placeholder estimates in USD: change them here and the whole site follows.
+// How the builder is organized. Product data (names, prices, stock, photos) lives in
+// products.js, generated from the stores by tools/build_catalog.py.
 
-export const CURRENCY = 'USD';
-
-// Colors any colorable part can take. `finish` sets both the look in 3D and the price tier.
-export const SWATCHES = [
-  { id: 'white',      name: 'White',          hex: '#f1f1f3', finish: 'solid' },
-  { id: 'black',      name: 'Black',          hex: '#1c1c22', finish: 'solid' },
-  { id: 'gray',       name: 'Slate Gray',     hex: '#8e909b', finish: 'solid' },
-  { id: 'indigo',     name: 'Indigo',         hex: '#4a4aa0', finish: 'solid' },
-  { id: 'purple',     name: 'Purple',         hex: '#6c3fbd', finish: 'solid' },
-  { id: 'pink',       name: 'Pink',           hex: '#f07cb2', finish: 'solid' },
-  { id: 'red',        name: 'Crimson',        hex: '#cc2233', finish: 'solid' },
-  { id: 'orange',     name: 'Orange',         hex: '#f27a1c', finish: 'solid' },
-  { id: 'yellow',     name: 'Yellow',         hex: '#f5c518', finish: 'solid' },
-  { id: 'lime',       name: 'Lime',           hex: '#8fd13f', finish: 'solid' },
-  { id: 'green',      name: 'Green',          hex: '#1f9e57', finish: 'solid' },
-  { id: 'teal',       name: 'Teal',           hex: '#14a3a0', finish: 'solid' },
-  { id: 'sky',        name: 'Sky Blue',       hex: '#45abf5', finish: 'solid' },
-  { id: 'blue',       name: 'Royal Blue',     hex: '#2449c6', finish: 'solid' },
-  { id: 'clear',      name: 'Crystal Clear',  hex: '#e4eef4', finish: 'clear' },
-  { id: 'smoke',      name: 'Clear Smoke',    hex: '#4b4b58', finish: 'clear' },
-  { id: 'emerald',    name: 'Clear Emerald',  hex: '#1fb46b', finish: 'clear' },
-  { id: 'ruby',       name: 'Clear Ruby',     hex: '#d8314d', finish: 'clear' },
-  { id: 'ice',        name: 'Clear Ice Blue', hex: '#6fc8f2', finish: 'clear' },
-  { id: 'grape',      name: 'Clear Grape',    hex: '#8c5cd8', finish: 'clear' },
-  { id: 'gold',       name: 'Gold',           hex: '#d6a838', finish: 'metal' },
-  { id: 'chrome',     name: 'Chrome',         hex: '#cdd2da', finish: 'metal' },
-  { id: 'rosegold',   name: 'Rose Gold',      hex: '#d99a86', finish: 'metal' },
-  { id: 'glow',       name: 'Glow in the Dark', hex: '#c4f7a8', finish: 'glow' },
-];
-
-export const FINISHES = {
-  solid: 'Solid',
-  clear: 'Translucent',
-  metal: 'Metallic',
-  glow:  'Glow',
+export const PLATFORMS = {
+  oem: { name: 'GameCube controller' },
+  gcu: { name: 'GC Ultimate' },
 };
 
-// Price tiers by finish, reused by the slots below.
-const SHELL  = { solid: 18, clear: 22, metal: 38, glow: 28 };
-const BUTTON = { solid: 3,  clear: 4,  metal: 7,  glow: 5 };
-const TRIG   = { solid: 5,  clear: 6,  metal: 10, glow: 7 };
-const CAP    = { solid: 4,  clear: 5,  metal: 9,  glow: 6 };
-const DPAD   = { solid: 4,  clear: 5,  metal: 8,  glow: 6 };
+// Not a store item: you start from a controller you already own.
+export const OWN_CONTROLLER = {
+  id: 'own', slot: 'base', name: 'I already have a GameCube controller', fits: ['oem'], platform: 'oem',
+  options: [], variants: [{ o: [], price: 0 }],
+  note: 'Start from an original controller you own and add parts to it.',
+};
 
-// Each colorable part of the controller. `stock` is what an unmodified controller ships with ($0).
-export const COLOR_SLOTS = [
-  { id: 'shellFront', label: 'Front shell',  group: 'shell',   stock: { name: 'Indigo', hex: '#4a4aa0' }, prices: SHELL },
-  { id: 'shellBack',  label: 'Back shell',   group: 'shell',   stock: { name: 'Indigo', hex: '#4a4aa0' }, prices: SHELL },
-  { id: 'a',          label: 'A button',     group: 'buttons', stock: { name: 'Green',  hex: '#21a35c' }, prices: BUTTON },
-  { id: 'b',          label: 'B button',     group: 'buttons', stock: { name: 'Red',    hex: '#d0283a' }, prices: BUTTON },
-  { id: 'x',          label: 'X button',     group: 'buttons', stock: { name: 'Light Gray', hex: '#c9c9d1' }, prices: BUTTON },
-  { id: 'y',          label: 'Y button',     group: 'buttons', stock: { name: 'Light Gray', hex: '#c9c9d1' }, prices: BUTTON },
-  { id: 'start',      label: 'Start button', group: 'buttons', stock: { name: 'Light Gray', hex: '#c9c9d1' }, prices: BUTTON },
-  { id: 'z',          label: 'Z button',     group: 'buttons', stock: { name: 'Purple', hex: '#6a4bc4' }, prices: BUTTON },
-  { id: 'l',          label: 'L trigger',    group: 'buttons', stock: { name: 'Light Gray', hex: '#c9c9d1' }, prices: TRIG },
-  { id: 'r',          label: 'R trigger',    group: 'buttons', stock: { name: 'Light Gray', hex: '#c9c9d1' }, prices: TRIG },
-  { id: 'dpad',       label: 'D-pad',        group: 'buttons', stock: { name: 'Light Gray', hex: '#c9c9d1' }, prices: DPAD },
-  { id: 'stick',      label: 'Control stick cap', group: 'sticks', stock: { name: 'Light Gray', hex: '#c9c9d1' }, prices: CAP },
-  { id: 'cstick',     label: 'C-stick cap',  group: 'sticks',  stock: { name: 'Yellow', hex: '#f2c21b' }, prices: CAP },
-  { id: 'cable',      label: 'Cable color',  group: 'cable',   stock: { name: 'Indigo', hex: '#3d3d86' }, prices: { solid: 0, clear: 0, metal: 0, glow: 0 }, needsCustomCable: true },
-];
-
-// Where the controller comes from.
-export const BASES = [
-  { id: 'byo',   name: 'Send in your own controller', price: 0,  desc: 'Mail your OEM controller in and every part below gets fitted to it.' },
-  { id: 'refurb', name: 'Refurbished OEM controller', price: 45, desc: 'Cleaned, tested original controller with fresh stick boxes.' },
-  { id: 'new',   name: 'New-old-stock OEM controller', price: 75, desc: 'Unused original controller, tightest sticks available.' },
-];
-
-export const CABLES = [
-  { id: 'stock',   name: 'Stock cable',            price: 0,  desc: 'The original 2 m cable.' },
-  { id: 'braided', name: 'Braided cable',          price: 24, desc: 'Paracord-style braid in the color of your choice.', look: 'braided' },
-  { id: 'long',    name: 'Extra-long 3 m cable',   price: 16, desc: 'Reaches the TV from the back row of a setup.', look: 'plain' },
-  { id: 'usbc',    name: 'Detachable USB-C mod',   price: 42, desc: 'USB-C port in the shell plus a matching braided cable. Easy to replace and pack.', look: 'usbc' },
-];
-
-// Performance and feel mods. `requires` adds parts automatically, `conflicts` removes them.
-export const MODS = [
-  { id: 'notches',  name: 'Stick notches',               price: 25, desc: 'Notches cut into the gate for consistent angles (shield drops, up-B and Firefox angles).' },
-  { id: 'phob',     name: 'PhOB motherboard',            price: 95, desc: 'Open-source replacement board: calibration, snapback filtering and remappable triggers.', conflicts: ['snapback'] },
-  { id: 'hall',     name: 'Hall-effect stick sensors',   price: 38, desc: 'Magnetic sensors that never wear out the way potentiometers do.', requires: ['phob'] },
-  { id: 'snapback', name: 'Snapback capacitor mod',      price: 15, desc: 'Damps stick snapback on an OEM board.', conflicts: ['phob'] },
-  { id: 'plugL',    name: 'Trigger plug (L)',            price: 8,  desc: 'Removes analog travel so the trigger clicks right away.' },
-  { id: 'plugR',    name: 'Trigger plug (R)',            price: 8,  desc: 'Removes analog travel so the trigger clicks right away.' },
-  { id: 'tactileZ', name: 'Tactile Z',                   price: 12, desc: 'Mouse-click switch under Z for a crisp, short press.' },
-  { id: 'rumble',   name: 'Rumble removal',              price: 5,  desc: 'Takes the rumble motor out to make the controller lighter.' },
-  { id: 'springs',  name: 'Custom stick springs',        price: 10, desc: 'Lighter or stiffer stick tension to taste.' },
-  { id: 'stickbox', name: 'New stick boxes',             price: 20, desc: 'Fresh potentiometer boxes for both sticks.' },
-];
-
-export const EXTRAS = [
-  { id: 'assembly', name: 'Assembly & install service', price: 35, desc: 'We put it all together and test it. Skip it if you are building yourself.' },
-  { id: 'adapter',  name: 'GC to USB adapter',          price: 24, desc: 'Plays on PC with 1000 Hz overclocking support.' },
-  { id: 'case',     name: 'Hard carry case',            price: 18, desc: 'Molded case with room for the cable.' },
-  { id: 'spares', name: 'Spare parts kit',            price: 12, desc: 'Spare trigger plugs, springs and screws.' },
+// Slots are like PC Part Picker's categories. Single slots hold one product; multi slots hold any number.
+export const SLOTS = [
+  { id: 'base',        tab: 'controller',  label: 'Controller', required: true },
+  { id: 'shell',       tab: 'shell',       label: 'Shell' },
+  { id: 'buttons',     tab: 'buttons',     label: 'Button set' },
+  { id: 'dpad',        tab: 'buttons',     label: 'D-pad' },
+  { id: 'triggers',    tab: 'buttons',     label: 'Triggers & Z' },
+  { id: 'sticks',      tab: 'sticks',      label: 'Sticks' },
+  { id: 'gates',       tab: 'sticks',      label: 'Gate plates' },
+  { id: 'board',       tab: 'internals',   label: 'Motherboard' },
+  { id: 'internals',   tab: 'internals',   label: 'Mods & internal parts', multi: true },
+  { id: 'cable',       tab: 'cable',       label: 'Cable' },
+  { id: 'accessories', tab: 'accessories', label: 'Accessories', multi: true },
 ];
 
 export const TABS = [
-  { id: 'base',    label: 'Base' },
-  { id: 'shell',   label: 'Shell' },
-  { id: 'buttons', label: 'Buttons' },
-  { id: 'sticks',  label: 'Sticks' },
-  { id: 'mods',    label: 'Mods' },
-  { id: 'cable',   label: 'Cable' },
-  { id: 'extras',  label: 'Extras' },
+  { id: 'controller',  label: 'Controller' },
+  { id: 'shell',       label: 'Shell' },
+  { id: 'buttons',     label: 'Buttons' },
+  { id: 'sticks',      label: 'Sticks' },
+  { id: 'internals',   label: 'Internals' },
+  { id: 'cable',       label: 'Cable' },
+  { id: 'accessories', label: 'Accessories' },
 ];
 
-// Ready-made starting points. Colors list only the slots that change from stock.
+// Colors of an unmodified controller. Products recolor these parts.
+export const STOCK_LOOKS = {
+  shellFront: { hex: '#4a4aa0', finish: 'solid', name: 'Stock Indigo' },
+  shellBack:  { hex: '#4a4aa0', finish: 'solid', name: 'Stock Indigo' },
+  a:      { hex: '#21a35c', finish: 'solid', name: 'Stock green' },
+  b:      { hex: '#d0283a', finish: 'solid', name: 'Stock red' },
+  x:      { hex: '#c9c9d1', finish: 'solid', name: 'Stock gray' },
+  y:      { hex: '#c9c9d1', finish: 'solid', name: 'Stock gray' },
+  start:  { hex: '#c9c9d1', finish: 'solid', name: 'Stock gray' },
+  z:      { hex: '#6a4bc4', finish: 'solid', name: 'Stock purple' },
+  zl:     { hex: '#6a4bc4', finish: 'solid', name: 'Stock purple' },
+  l:      { hex: '#c9c9d1', finish: 'solid', name: 'Stock gray' },
+  r:      { hex: '#c9c9d1', finish: 'solid', name: 'Stock gray' },
+  dpad:   { hex: '#c9c9d1', finish: 'solid', name: 'Stock gray' },
+  stick:  { hex: '#c9c9d1', finish: 'solid', name: 'Stock gray' },
+  cstick: { hex: '#f2c21b', finish: 'solid', name: 'Stock yellow' },
+  cable:  { hex: '#3d3d86', finish: 'solid', name: 'Stock cable' },
+};
+
+export const PART_LABELS = {
+  shellFront: 'Front shell', shellBack: 'Back shell', gates: 'Stick gates', a: 'A button', b: 'B button',
+  x: 'X button', y: 'Y button', start: 'Start', z: 'Z button', zl: 'Left Z', l: 'L trigger', r: 'R trigger',
+  dpad: 'D-pad', stick: 'Control stick', cstick: 'C-stick', cable: 'Cable',
+};
+
+// Which slot opens when a part is clicked in 3D.
+export const PART_SLOT = {
+  shellFront: 'shell', shellBack: 'shell', a: 'buttons', b: 'buttons', x: 'buttons', y: 'buttons', start: 'buttons',
+  dpad: 'dpad', l: 'triggers', r: 'triggers', z: 'triggers', zl: 'triggers', stick: 'sticks', cstick: 'sticks',
+  gates: 'gates', cable: 'cable',
+};
+
+// Ready-made starting points built only from real products: [slot, productId, {option name: value}]
 export const PRESETS = [
-  { id: 'stock', name: 'Stock Indigo', build: {} },
   {
-    id: 'comp', name: 'Tournament Clear',
-    build: {
-      colors: { cable: 'smoke', shellFront: 'clear', shellBack: 'clear', a: 'emerald', b: 'ruby', z: 'grape' },
-      mods: ['notches', 'phob', 'plugR'], cable: 'usbc', extras: ['assembly'],
-    },
+    id: 'phob', name: 'Phob tournament build',
+    picks: [
+      ['base', 'own'],
+      ['buttons', 'bald-abxy', { Color: 'Transparent (Clear)' }],
+      ['dpad', 'split-dpad', { Color: 'Transparent' }],
+      ['triggers', 'ergo-triggers', { Color: 'Dark Grey' }],
+      ['board', 'phob'],
+      ['internals', 'precision-pads'],
+      ['internals', 'trigger-springs', { Strength: 'Light Performance' }],
+      ['cable', 'paracord', { Length: '3-Meter', 'Plug color': 'Emerald Blue (off-color)' }],
+      ['accessories', 'hard-case'],
+    ],
   },
   {
-    id: 'midnight', name: 'Midnight',
-    build: {
-      colors: { cable: 'red', shellFront: 'black', shellBack: 'black', a: 'red', b: 'white', x: 'gray', y: 'gray', start: 'red', z: 'red', l: 'black', r: 'black', dpad: 'black', stick: 'black', cstick: 'red' },
-      mods: ['snapback', 'plugL', 'plugR'], cable: 'braided',
-    },
+    id: 'budget', name: 'Budget color swap',
+    picks: [
+      ['base', 'own'],
+      ['buttons', 'bbc-parts-kit', { Color: 'Crystal Blue' }],
+      ['internals', 'hhl-tactile-z'],
+      ['internals', 'membranes', { Color: 'Clear' }],
+      ['accessories', 'torx-kit'],
+    ],
   },
   {
-    id: 'emerald', name: 'Emerald Glow',
-    build: {
-      colors: { cable: 'green', shellFront: 'emerald', shellBack: 'smoke', a: 'glow', b: 'white', x: 'white', y: 'white', start: 'glow', z: 'gold', l: 'smoke', r: 'smoke', cstick: 'gold', stick: 'white' },
-      mods: ['notches', 'tactileZ', 'rumble'], cable: 'braided',
-    },
+    id: 'clear', name: 'Clear shell refresh',
+    picks: [
+      ['base', 'own'],
+      ['shell', 'exr-shell', { Color: 'Clear' }],
+      ['buttons', 'bald-abxy', { Color: 'Translucent Emerald Green' }],
+      ['dpad', 'split-dpad', { Color: 'Translucent Red' }],
+      ['internals', 'nr-snapback'],
+      ['cable', 'xyab-cable', { Color: 'Indigo' }],
+    ],
   },
   {
-    id: 'platinum', name: 'Platinum',
-    build: {
-      colors: { cable: 'white', shellFront: 'chrome', shellBack: 'white', a: 'gold', b: 'gray', x: 'white', y: 'white', start: 'gold', z: 'gold', l: 'white', r: 'white', dpad: 'white', stick: 'white', cstick: 'gold' },
-      mods: ['phob', 'hall', 'notches'], cable: 'usbc', extras: ['assembly', 'case'],
-    },
+    id: 'gcu', name: 'GC Ultimate wireless',
+    picks: [
+      ['base', 'gcu-kit', { 'Gate plate color': 'Charcoal Black', 'Shell color': 'Emerald Blue' }],
+      ['board', 'gcu-board', { Version: 'Wireless Edition' }],
+      ['buttons', 'bald-abxy', { Color: 'Atomic Purple' }],
+      ['dpad', 'split-dpad', { Color: 'Atomic Purple' }],
+      ['sticks', 'hybrid-sticks', { Color: 'White' }],
+      ['internals', 'gcu-mech-trig'],
+      ['cable', 'usbc-cable', { Color: 'Emerald Blue' }],
+      ['accessories', 'hard-case'],
+    ],
   },
   {
-    id: 'ice', name: 'Glacier',
-    build: {
-      colors: { cable: 'sky', shellFront: 'ice', shellBack: 'white', a: 'sky', b: 'pink', x: 'white', y: 'white', z: 'purple', start: 'pink', cstick: 'pink', stick: 'white', l: 'white', r: 'white' },
-      mods: ['plugL', 'snapback'], cable: 'long',
-    },
+    id: 'mto', name: 'Ready-made eXtremeRate',
+    picks: [
+      ['base', 'mto-exr', { Color: 'Chameleon Purple Blue', Snapback: 'Snapback' }],
+      ['accessories', 'adapter'],
+      ['accessories', 'hard-case'],
+    ],
   },
 ];
